@@ -213,17 +213,16 @@ def main():
     with open(OUTPUT_FILE, 'w') as f:
         f.write(SDF_HEADER)
         
-        # We place them in a 2 x 5 grid, spaced 2.0 meters apart natively
-        spacing_y = 2.0
-        spacing_x = 2.0
+        # We place them in a straight line, spaced 3.0 meters apart along the Y-axis
+        spacing_y = 3.0
         
         for i in range(DRONE_COUNT):
-            row = i // 5
-            col = i % 5
+            # All drones have the same X coordinate (0.0) to form a perfect line
+            x = 0.0
             
-            # Center the grid around origin roughly
-            x = (row * spacing_x) - (spacing_x / 2.0)
-            y = (col * spacing_y) - ((4 * spacing_y) / 2.0)
+            # Center the line around the origin (Y = 0)
+            # The line spans from roughly Y = -13.5 to Y = +13.5
+            y = (i * spacing_y) - (((DRONE_COUNT - 1) * spacing_y) / 2.0)
             
             f.write(generate_drone_sdf(i, x, y))
             
