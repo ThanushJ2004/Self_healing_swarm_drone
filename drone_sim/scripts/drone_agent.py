@@ -17,6 +17,7 @@ class DroneAgent(Node):
         
         self.is_alive = True
         self.start_time = time.time()
+        self.has_taken_off = False  # Track if the drone is airborne
         
         # Position Hold State Variables
         self.current_x = 0.0
@@ -46,7 +47,7 @@ class DroneAgent(Node):
             depth=10
         )
         
-        # New Odometry Subscriber with the QoS Profile applied
+        # Odometry Subscriber with the QoS Profile applied
         self.create_subscription(Odometry, f'/drone_{self.drone_id}/odometry', self.odom_cb, qos_profile)
         
         self.create_timer(0.1, self.publish_heartbeat) 
@@ -105,6 +106,10 @@ class DroneAgent(Node):
                      
         is_healing = (current_time < self.healing_end_time)
         
+        # Arm the drone if an ascend command is given
+        if self.mission_twist.linear.z > 0.0:
+            self.has_taken_off = True
+        
         final_twist = Twist()
         
         if is_moving or is_healing:
@@ -121,20 +126,26 @@ class DroneAgent(Node):
             else:
                 final_twist.linear.y = self.mission_twist.linear.y
         else:
-            # NO commands given. Engage Position Hold against the wind!
-            if self.hover_target_x is None:
-                # The moment you let go of the keys, lock in the exact coordinates
-                self.hover_target_x = self.current_x
-                self.hover_target_y = self.current_y
-                self.get_logger().info(f"Drone {self.drone_id} locking position: X:{self.current_x:.2f} Y:{self.current_y:.2f}")
-                
-            # Proportional (P) Controller to actively fight the wind drift
-            pos_kp = 1.2 # Adjust this to make it fight harder or softer
-            
-            final_twist.linear.x = (self.hover_target_x - self.current_x) * pos_kp
-            final_twist.linear.y = (self.hover_target_y - self.current_y) * pos_kp
-            final_twist.linear.z = 0.0 
-            final_twist.angular.z = 0.0
+            # NO commands given. 
+            if not self.has_taken_off:
+                # Do nothing while resting on the ground to prevent flipping
+                final_twist.linear.x = 0.0
+                final_twist.linear.y = 0.0
+                final_twist.linear.z = 0.0
+                final_twist.angular.z = 0.0
+            else:
+                # We are airborne and idle. Engage Position Hold against the wind!
+                if self.hover_target_x is None:
+                    self.hover_target_x = self.current_x
+                    self.hover_target_y = self.current_y
+                    self.get_logger().info(f"Drone {self.drone_id} locking position: X:{self.current_x:.2f} Y:{self.current_y:.2f}")
+                    
+                # Proportional (P) Controller to actively fight the wind drift
+                pos_kp = 1.2 
+                final_twist.linear.x = (self.hover_target_x - self.current_x) * pos_kp
+                final_twist.linear.y = (self.hover_target_y - self.current_y) * pos_kp
+                final_twist.linear.z = 0.0 
+                final_twist.angular.z = 0.0
             
         self.cmd_pub.publish(final_twist)
         
