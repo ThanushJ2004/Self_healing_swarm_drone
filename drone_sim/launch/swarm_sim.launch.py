@@ -10,9 +10,6 @@ from launch_ros.actions import Node
 def generate_world(context, *args, **kwargs):
     # This runs the generator script before launching Gazebo
     pkg_drone_sim = get_package_share_directory('drone_sim')
-    # Because we are in install space, the script is in lib/drone_sim, but we can also just call the generator statically ahead of time.
-    # We will assume the world file has been generated and exists statically in `share/drone_sim/worlds/swarm_world.sdf`
-    # Let's run the generator python script if it's available in the lib directory, just to be safe.
     script_path = os.path.join(get_package_share_directory('drone_sim'), '..', '..', 'lib', 'drone_sim', 'generate_swarm_world.py')
     if os.path.exists(script_path):
         subprocess.run(['python3', script_path])
@@ -44,21 +41,35 @@ def generate_launch_description():
     
     ld.add_action(gz_sim)
 
-    # Generate bridges for 10 drones dynamically!
-    # /drone_x/cmd_vel -> /drone_x/gazebo/command/twist
+    # Generate bridges and decentralized agents for 10 drones dynamically!
     for i in range(10):
+        # 1. Parameter Bridge for Gazebo physics commands
         bridge = Node(
             package='ros_gz_bridge',
             executable='parameter_bridge',
             name=f'bridge_drone_{i}',
             arguments=[
-                f'/drone_{i}/gazebo/command/twist@geometry_msgs/msg/Twist]ignition.msgs.Twist'
+                f'/drone_{i}/gazebo/command/twist@geometry_msgs/msg/Twist]ignition.msgs.Twist',
+                f'/model/drone_{i}/odometry@nav_msgs/msg/Odometry]ignition.msgs.Odometry'
             ],
             remappings=[
                 (f'/drone_{i}/gazebo/command/twist', f'/drone_{i}/cmd_vel'),
+                (f'/model/drone_{i}/odometry', f'/drone_{i}/odometry'),
             ],
             output='screen'
         )
         ld.add_action(bridge)
+        
+        # 2. Decentralized Drone Agent Brain
+        agent = Node(
+            package='drone_sim',
+            executable='drone_agent.py',
+            name=f'drone_agent_{i}',
+            parameters=[
+                {'drone_id': i}
+            ],
+            output='screen'
+        )
+        ld.add_action(agent)
 
     return ld

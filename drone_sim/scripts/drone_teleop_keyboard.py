@@ -11,7 +11,7 @@ import select
 settings = termios.tcgetattr(sys.stdin)
 
 msg = """
-Control Your Swarm!
+Control Your Swarm (Mission Teleop)!
 ---------------------------
 Moving around:
         w
@@ -41,12 +41,9 @@ move_bindings = {
 
 def main(args=None):
     rclpy.init(args=args)
-    node = rclpy.create_node('drone_teleop_keyboard')
+    node = rclpy.create_node('drone_teleop_global')
     
-    publishers_list = []
-    for i in range(10):
-        pub = node.create_publisher(Twist, f'/drone_{i}/cmd_vel', 10)
-        publishers_list.append(pub)
+    cmd_pub = node.create_publisher(Twist, '/swarm_mission_cmd', 10)
     
     speed = 1.0
     turn = 0.4
@@ -61,13 +58,12 @@ def main(args=None):
     try:
         while rclpy.ok():
             tty.setraw(sys.stdin.fileno())
-            # Wait up to 0.1 seconds for the FIRST character.
             rlist, _, _ = select.select([sys.stdin], [], [], 0.1)
             
             if rlist:
                 key = sys.stdin.read(1)
                 if key == '\x1b':
-                    key += sys.stdin.read(2) # Arrow keys
+                    key += sys.stdin.read(2)
             else:
                 key = ''
                 
@@ -95,8 +91,7 @@ def main(args=None):
             twist.angular.y = 0.0
             twist.angular.z = float(target_angular_vel_z)
             
-            for pub in publishers_list:
-                pub.publish(twist)
+            cmd_pub.publish(twist)
             
             rclpy.spin_once(node, timeout_sec=0)
             
