@@ -25,6 +25,16 @@ SDF_HEADER = """<?xml version="1.0" ?>
     <plugin filename="ignition-gazebo-sensors-system" name="gz::sim::systems::Sensors">
       <render_engine>ogre2</render_engine>
     </plugin>
+    
+    <!-- Wind Effects Plugin -->
+    <plugin filename="ignition-gazebo-wind-effects-system" name="gz::sim::systems::WindEffects">
+      <force_approximation_scaling_factor>1.0</force_approximation_scaling_factor>
+    </plugin>
+
+    <!-- Global Wind Vector: 5 m/s blowing along the +Y axis -->
+    <wind>
+      <linear_velocity>0.0 2.0 0.0</linear_velocity>
+    </wind>
 
     <light type="directional" name="sun">
       <cast_shadows>true</cast_shadows>
@@ -160,6 +170,24 @@ def generate_drone_sdf(index, x, y):
         <motorType>velocity</motorType>
       </plugin>
 
+      <!-- Aerodynamic Drag Plugin for Crosswind (Y-Axis) -->
+      <plugin filename="ignition-gazebo-lift-drag-system" name="gz::sim::systems::LiftDrag">
+        <a0>0.0</a0>
+        <cla>0.0</cla>
+        <cda>0.1</cda>
+        <cma>0.0</cma>
+        <alpha_stall>0.0</alpha_stall>
+        <cla_stall>0.0</cla_stall>
+        <cda_stall>0.0</cda_stall>
+        <cma_stall>0.0</cma_stall>
+        <area>0.05</area>
+        <air_density>1.2041</air_density>
+        <cp>0 0 0.05</cp>
+        <forward>0 1 0</forward>
+        <upward>0 0 1</upward>
+        <link_name>X3/base_link</link_name>
+      </plugin>
+
       <!-- Velocity Controller -->
       <plugin filename="ignition-gazebo-multicopter-control-system" name="gz::sim::systems::MulticopterVelocityControl">
         <robotNamespace>{namespace}</robotNamespace>
@@ -201,8 +229,11 @@ def generate_drone_sdf(index, x, y):
         </rotorConfiguration>
       </plugin>
 
+      <!-- Odometry Publisher for Position Hold -->
       <plugin filename="ignition-gazebo-odometry-publisher-system" name="ignition::gazebo::systems::OdometryPublisher">
         <dimensions>3</dimensions>
+        <odom_frame>odom</odom_frame>
+        <robot_base_frame>X3/base_link</robot_base_frame>
       </plugin>
     </include>
 """
@@ -221,7 +252,6 @@ def main():
             x = 0.0
             
             # Center the line around the origin (Y = 0)
-            # The line spans from roughly Y = -13.5 to Y = +13.5
             y = (i * spacing_y) - (((DRONE_COUNT - 1) * spacing_y) / 2.0)
             
             f.write(generate_drone_sdf(i, x, y))
