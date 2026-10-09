@@ -43,14 +43,15 @@ def generate_launch_description():
 
     # Generate bridges and decentralized agents for 10 drones dynamically!
     for i in range(10):
-        # 1. Parameter Bridge for Gazebo physics commands
+        # 1. Parameter Bridge for Gazebo physics commands and Odometry
         bridge = Node(
             package='ros_gz_bridge',
             executable='parameter_bridge',
             name=f'bridge_drone_{i}',
             arguments=[
                 f'/drone_{i}/gazebo/command/twist@geometry_msgs/msg/Twist]ignition.msgs.Twist',
-                f'/model/drone_{i}/odometry@nav_msgs/msg/Odometry]ignition.msgs.Odometry'
+                # Flipped the bracket to '[' so Odometry flows from Gazebo -> ROS 2
+                f'/model/drone_{i}/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry'
             ],
             remappings=[
                 (f'/drone_{i}/gazebo/command/twist', f'/drone_{i}/cmd_vel'),
