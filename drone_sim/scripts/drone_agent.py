@@ -150,18 +150,37 @@ class DroneAgent(Node):
         self.cmd_pub.publish(final_twist)
         
     def calculate_reconfiguration(self, dead_id):
-        # Naive Decentralized Logic 
+        """ Dynamic Energy-Aware Decentralized Logic """
         left_count = sum(1 for i in range(0, dead_id) if self.active_drones[i])
         right_count = sum(1 for i in range(dead_id + 1, 10) if self.active_drones[i])
         
-        if self.drone_id < dead_id:
-            if left_count <= right_count:
-                self.healing_vel_y = 1.0 
+        # In a real drone, this would be estimated via onboard sensors or IMU drift. 
+        # For simulation, this parameter matches your Gazebo wind. Change to -5.0 to test reverse wind.
+        estimated_wind_y = -5.0 
+        
+        base_move_cost = 10.0
+        wind_multiplier = 1.4 # Aerodynamic impact factor
+        
+        # Vector Directions for the healing maneuvers
+        dir_left_moves = 1.0   # Left group slides toward +Y (Right)
+        dir_right_moves = -1.0 # Right group slides toward -Y (Left)
+        
+        # Calculate Total Swarm Energy Cost dynamically using Vector Math:
+        # Cost = Base - (Movement_Direction * Wind_Direction * Multiplier)
+        cost_left_moves = left_count * (base_move_cost - (dir_left_moves * estimated_wind_y * wind_multiplier))
+        cost_right_moves = right_count * (base_move_cost - (dir_right_moves * estimated_wind_y * wind_multiplier))
+        
+        # Execute the mathematically cheapest maneuver
+        if cost_left_moves <= cost_right_moves:
+            if self.drone_id < dead_id:
+                self.healing_vel_y = 1.0 # Slide Right
                 self.healing_end_time = time.time() + 3.0
-        elif self.drone_id > dead_id:
-            if right_count < left_count:
-                self.healing_vel_y = -1.0 
+                self.get_logger().info(f"Drone {self.drone_id} shifting RIGHT. Est Cost: {cost_left_moves:.1f} vs {cost_right_moves:.1f}")
+        else:
+            if self.drone_id > dead_id:
+                self.healing_vel_y = -1.0 # Slide Left
                 self.healing_end_time = time.time() + 3.0
+                self.get_logger().info(f"Drone {self.drone_id} shifting LEFT. Est Cost: {cost_right_moves:.1f} vs {cost_left_moves:.1f}")
 
 def main(args=None):
     rclpy.init(args=args)

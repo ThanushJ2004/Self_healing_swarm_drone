@@ -33,7 +33,7 @@ SDF_HEADER = """<?xml version="1.0" ?>
 
     <!-- Global Wind Vector: 5 m/s blowing along the +Y axis -->
     <wind>
-      <linear_velocity>0.0 2.0 0.0</linear_velocity>
+      <linear_velocity>0.0 -5.0 0.0</linear_velocity>
     </wind>
 
     <light type="directional" name="sun">
